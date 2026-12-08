@@ -9,6 +9,7 @@ env/
 # Environnement local (ne jamais committer les vraies valeurs)
 .env
 *.local.env
+config/app.env
 
 # Éditeurs / OS
 .vscode/
