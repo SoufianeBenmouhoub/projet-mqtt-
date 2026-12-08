@@ -103,6 +103,27 @@ Détail et justifications : [`docs/decisions.md`](docs/decisions.md).
 
 ---
 
+## TP02 — WebSocket et interface web
+
+### Ce qui a été ajouté
+- **Broker** : second listener Mosquitto sur le port **9001** (`protocol websockets`), en plus du listener MQTT 1883 (TP01) — les deux actifs simultanément.
+- **Page web** : `web/index.html` (MQTT.js via CDN `unpkg.com/mqtt@4.3.7`, connexion WebSocket `ws://<broker>:9001/mqtt`).
+- **Configuration broker** : `config/mosquitto/broker.conf` (listener 9001 + protocol websockets).
+
+### Comment lancer
+1. Le broker tourne (avec les deux listeners).
+2. Ouvrir `web/index.html` dans un navigateur — ou servir le dossier `web/` via un petit serveur HTTP statique.
+3. La page se connecte en WebSocket, s'abonne à `<préfixe>/#`, affiche les mesures, indique l'état de connexion.
+
+### Décisions TP02 (réponses)
+1. Bibliothèque : MQTT.js (CDN).
+2. Abonnement : joker `<préfixe>/#` + parsing.
+3. Premier affichage : retain → affiche la dernière valeur connue.
+4. Client ID : `afficheur-web-<random>` par onglet.
+5. Exposition : port 9001, anonyme, pare-feu ouvert.
+
+---
+
 ## 8. État final attendu
 
 - Broker Mosquitto ✅ (0.0.0.0:1883, anonyme)

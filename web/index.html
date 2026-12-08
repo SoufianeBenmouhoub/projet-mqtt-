@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Afficheur MQTT - TP02</title>
+  <style>
+    :root { --bg:#1e1e2e; --card:#2a2a3e; --text:#eee; --dim:#aaa; }
+    body { background:var(--bg); color:var(--text); font-family:Arial, sans-serif; margin:0; padding:16px; }
+    h1 { font-size:20px; }
+    #conn { font-weight:bold; margin:8px 0; }
+    #state { color:var(--dim); margin:8px 0; }
+    #grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-top:16px; }
+    .card { background:var(--card); border-radius:8px; padding:16px; }
+    .card h2 { font-size:14px; color:var(--dim); margin:0 0 8px; text-transform:uppercase; }
+    .card .value { font-size:32px; font-weight:bold; }
+    .card .unite { font-size:16px; color:var(--dim); margin-left:6px; }
+    .card .heure { font-size:12px; color:var(--dim); margin-top:8px; }
+    .offline { color:#ff6b6b; font-weight:bold; }
+    .online { color:#6bff6b; font-weight:bold; }
+  </style>
+</head>
+<body>
+  <h1>📡 Afficheur de mesures climatiques</h1>
+  <div id="conn">🔴 En attente de connexion…</div>
+  <div id="state">⏳ En attente de la première mesure…</div>
+  <div id="grid">
+    <div class="card" data-measure="temperature">
+      <h2>Temperature</h2>
+      <div class="value" id="temp-value">--</div>
+      <div class="unite" id="temp-unite">°C</div>
+      <div class="heure" id="temp-heure">--</div>
+    </div>
+    <div class="card" data-measure="humidite">
+      <h2>Humidité</h2>
+      <div class="value" id="hum-value">--</div>
+      <div class="unite" id="hum-unite">%</div>
+      <div class="heure" id="hum-heure">--</div>
+    </div>
+    <div class="card" data-measure="pression">
+      <h2>Pression</h2>
+      <div class="value" id="pres-value">--</div>
+      <div class="unite" id="pres-unite">hPa</div>
+      <div class="heure" id="pres-heure">--</div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const brokerUrl = params.get('broker') || 'ws://10.10.221.46:9001/mqtt';
+    const topicPrefix = params.get('prefix') || 'salle/soufiane/climat';
+
+    const client = mqtt.connect(brokerUrl, {
+      clientId: 'afficheur-web-' + Math.random().toString(36).substring(2, 10),
+      clean: true,
+      reconnectPeriod: 4000
+    });
+
+    const stateEl = document.getElementById('conn');
+    const statusEl = document.getElementById('state');
+
+    function fmtTime(d) {
+      const pad = (n) => (n < 10 ? '0' + n : '' + n);
+      return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    }
+
+    function majAffichage(capteur, valeur, unite, heureReception) {
+      const map = {
+        temperature: { value: 'temp-value', unite: 'temp-unite', heure: 'temp-heure' },
+        humidite:    { value: 'hum-value', unite: 'hum-unite', heure: 'hum-heure' },
+        pression:    { value: 'pres-value', unite: 'pres-unite', heure: 'pres-heure' }
+      };
+      const m = map[capteur];
+      if (!m) return;
+      document.getElementById(m.value).textContent = valeur + ' ' + unite;
+      document.getElementById(m.unite).textContent = unite;
+      document.getElementById(m.heure).textContent = heureReception;
+    }
+
+    client.on('connect', () => {
+      stateEl.className = 'online';
+      stateEl.textContent = '🟢 Connecté au broker WebSocket : ' + brokerUrl;
+      statusEl.textContent = '🟢 Abonnement à ' + topicPrefix + '/# ...';
+      client.subscribe(topicPrefix + '/#');
+    });
+
+    client.on('close', () => {
+      stateEl.className = 'offline';
+      stateEl.textContent = '🔴 Déconnecté du broker WebSocket : ' + brokerUrl;
+    });
+
+    client.on('error', (err) => { console.log('MQTT ERROR', err); });
+
+    client.on('message', (topic, payload, info) => {
+      let msg;
+      try { msg = JSON.parse(payload.toString()); } catch (e) {
+        console.log('Message mal forme ignore :', topic, payload.toString());
+        return;
+      }
+      const capteur = msg.capteur || topic.split('/').pop();
+      const valeur = msg.valeur;
+      const unite = msg.unite || (capteur === 'temperature' ? '°C' : (capteur === 'humidite' ? '%' : 'hPa'));
+      const heureReception = new Date().toISOString();
+      majAffichage(capteur, valeur, unite, heureReception);
+      statusEl.textContent = '✅ Dernière mesure reçue : ' + capteur + ' = ' + valeur + ' ' + unite;
+    });
+
+    client.connect();
+  </script>
+</body>
+</html>

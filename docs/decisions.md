@@ -150,3 +150,35 @@ application (`emetteur-<binome>` et `afficheur-<binome>`).**
 | Port broker | 1883/tcp, listener `0.0.0.0`, anonyme |
 | Client ID | `emetteur-<binome>`, `afficheur-<binome>` |
 | Configuration | variables d'environnement `MQTT_*` + arguments CLI (défaut = env) |
+
+---
+
+## Décision 6 — TP02 : interface web (MQTT over WebSocket)
+
+**Choix : bibliothèque MQTT.js (CDN unpkg/jsdelivr), abonnement unique avec joker, client ID unique par onglet, affichage immédiat via retain.**
+
+**Justification :**
+- Le broker accepte désormais **deux points d'écoute** : MQTT classique sur **1883** et **WebSocket sur 9001** ;
+- le listener 1883 (MQTT classique) reste actif : les applications console du TP01 continuent de fonctionner sans changement ;
+- la page web se connecte via WebSocket (`ws://<broker>:9001/mqtt`), sans serveur intermédiaire écrit par nous ;
+- le broker tourne sur `0.0.0.0:9001` et le port **9001** est ouvert dans le pare-feu (règle `MQTT Projet - Port 9001`).
+
+## Décision 6 — TP02 : réponses aux cinq décisions
+
+1. **La bibliothèque.** MQTT.js, chargée depuis un CDN (`https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js`). Risque accepté : si la salle n'a plus Internet, la page ne se chargera pas. Alternative envisagée : Paho JS en local.
+2. **L'abonnement.** Un seul abonnement avec joker : `<préfixe>/#`, et déduction de la mesure à partir du suffixe du topic (ex. `.../climat/temperature` → temperature).
+3. **Le premier affichage.** La page affiche la **dernière valeur connue** grâce au `retain=true` du TP01 : à la connexion, le message retenu arrive immédiatement et l'afficheur web affiche l'état connu sans attendre.
+4. **L'identifiant de client.** Un client MQTT par onglet : `afficheur-web-<random>` (généré côté navigateur), pour que les deux onglets soient deux clients indépendants.
+5. **L'exposition.** Même broker, deuxième listener WebSocket sur le port **9001**, même niveau d'accès (anonyme) que TP01 ; le port 9001 est ouvert dans le pare-feu.
+
+## Résumé TP02
+
+| Élément | Valeur |
+|---|---|
+| Listener WebSocket | 9001, `0.0.0.0`, protocole `websockets` |
+| Listener MQTT (TP01) | 1883, `0.0.0.0` (actif) |
+| URL WebSocket page | `ws://10.10.221.46:9001/mqtt` (param `broker` possible) |
+| Bibliothèque navigateur | MQTT.js via CDN (unpkg) |
+| Abonnement | `<préfixe>/#` + parsing du suffixe |
+| Client ID | `afficheur-web-<random>` |
+| Accès | anonyme, port 9001 ouvert, pare-feu ouvert |
